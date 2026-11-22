@@ -5,6 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NoteSeek — IRT Search Engine</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="/static/css/style.css" />
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
@@ -13,7 +14,7 @@
 
 <body>
 
-  <!-- ===================== SIDEBAR ===================== -->
+  <!-- Sidebar -->
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-logo">
       <div class="logo-icon">N</div>
@@ -107,10 +108,10 @@
     </div>
   </aside>
 
-  <!-- ===================== MAIN ===================== -->
+  <!-- Main -->
   <main class="main" id="main">
 
-    <!-- TOP BAR -->
+    <!-- Top bar -->
     <header class="topbar">
       <button class="hamburger" onclick="toggleSidebar()" title="Toggle sidebar">
         <span></span><span></span><span></span>
@@ -119,7 +120,7 @@
       <div class="topbar-badge">IRT Project · 6th Sem</div>
     </header>
 
-    <!-- ======= TAB: SEARCH ======= -->
+    <!-- Tab: search -->
     <section class="tab-pane active" id="tab-search">
       <div class="search-hero">
         <h1 class="hero-title">Search Your Notes</h1>
@@ -177,7 +178,7 @@
       </div>
     </section>
 
-    <!-- ======= TAB: BOOLEAN ======= -->
+    <!-- Tab: boolean -->
     <section class="tab-pane" id="tab-boolean">
       <div class="tab-header">
         <h2>Boolean Retrieval Model</h2>
@@ -200,7 +201,7 @@
       <div id="bool-results-area"></div>
     </section>
 
-    <!-- ======= TAB: LANGUAGE MODEL ======= -->
+    <!-- Tab: language model -->
     <section class="tab-pane" id="tab-lm">
       <div class="tab-header">
         <h2>Language Model Retrieval</h2>
@@ -220,7 +221,7 @@
       <div id="lm-results-area"></div>
     </section>
 
-    <!-- ======= TAB: CLASSIFY ======= -->
+    <!-- Tab: classify -->
     <section class="tab-pane" id="tab-classify">
       <div class="tab-header">
         <h2>Text Classification</h2>
@@ -240,7 +241,7 @@
       <div id="classify-results" style="margin-top:20px"></div>
     </section>
 
-    <!-- ======= TAB: CLUSTER ======= -->
+    <!-- Tab: cluster -->
     <section class="tab-pane" id="tab-cluster">
       <div class="tab-header">
         <h2>Document Clustering</h2>
@@ -262,7 +263,7 @@
       <div id="cluster-results" style="margin-top:20px"></div>
     </section>
 
-    <!-- ======= TAB: EVALUATE ======= -->
+    <!-- Tab: evaluate -->
     <section class="tab-pane" id="tab-evaluate">
       <div class="tab-header">
         <h2>IR Evaluation Metrics</h2>
@@ -277,7 +278,7 @@
       <div id="eval-results" style="margin-top:20px"></div>
     </section>
 
-    <!-- ======= TAB: UPLOAD ======= -->
+    <!-- Tab: upload -->
     <section class="tab-pane" id="tab-upload">
       <div class="tab-header">
         <h2>Upload Your Notes</h2>
@@ -301,7 +302,7 @@
         <div class="drop-title">Drag & drop your file here</div>
         <div class="drop-sub">or click to browse</div>
         <div class="drop-types">PDF &nbsp;·&nbsp; PPTX &nbsp;·&nbsp; Max 32 MB</div>
-        <input type="file" id="file-input" accept=".pdf,.pptx,.ppt" style="display:none"
+        <input type="file" id="file-input" accept=".pdf,.pptx" style="display:none"
           onchange="handleFileSelect(this)" />
       </div>
 
@@ -315,12 +316,12 @@
 
       <!-- Selected File Preview -->
       <div id="file-preview" style="display:none" class="file-preview-box">
-        <div class="file-preview-icon" id="file-icon">📄</div>
+        <div class="file-preview-icon" id="file-icon">PDF</div>
         <div>
           <div class="file-preview-name" id="file-name-display">—</div>
           <div class="file-preview-size" id="file-size-display">—</div>
         </div>
-        <button class="remove-file-btn" onclick="clearFile()" title="Remove file">✕</button>
+        <button class="remove-file-btn" onclick="clearFile()" title="Remove file" aria-label="Remove file">✕</button>
       </div>
 
       <!-- Upload Progress -->
@@ -338,7 +339,7 @@
       <div id="uploaded-history" style="margin-top:28px"></div>
     </section>
 
-    <!-- ======= TAB: RECOMMEND ======= -->
+    <!-- Tab: recommend -->
     <section class="tab-pane" id="tab-recommend">
       <div class="tab-header">
         <h2>Recommendation System</h2>
@@ -357,7 +358,7 @@
       <div id="rec-results" style="margin-top:20px"></div>
     </section>
 
-    <!-- ======= TAB: ALL NOTES ======= -->
+    <!-- Tab: all notes -->
     <section class="tab-pane" id="tab-notes">
       <div class="tab-header">
         <h2>All Notes</h2>
@@ -369,15 +370,15 @@
 
   </main>
 
-  <!-- ===================== NOTE MODAL ===================== -->
+  <!-- Note modal -->
   <div class="modal-overlay" id="modal-overlay" onclick="closeModal()">
     <div class="modal-box" onclick="event.stopPropagation()">
-      <button class="modal-close" onclick="closeModal()">✕</button>
+      <button class="modal-close" onclick="closeModal()" aria-label="Close">✕</button>
       <div id="modal-content"></div>
     </div>
   </div>
 
-  <!-- ===================== LOADING SPINNER ===================== -->
+  <!-- Loading spinner -->
   <div class="spinner-overlay" id="spinner" style="display:none">
     <div class="spinner"></div>
   </div>

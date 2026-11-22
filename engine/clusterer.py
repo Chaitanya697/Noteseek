@@ -1,22 +1,21 @@
 """
-clusterer.py
-------------
 Unit 3 — Clustering Techniques
 Covers: K-Means Clustering (Partitioning Method),
         Hierarchical Clustering (Agglomerative), Dendrogram
 """
 
+import logging
 import math
 import random
 from collections import defaultdict, Counter
 
-import numpy as np
 from sklearn.cluster import KMeans, AgglomerativeClustering
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import silhouette_score
-from scipy.cluster.hierarchy import dendrogram, linkage
 
 from .preprocessor import Preprocessor
+
+log = logging.getLogger(__name__)
 
 
 class Clusterer:
@@ -56,11 +55,8 @@ class Clusterer:
 
         if self.doc_texts:
             self.X = self.tfidf_vectorizer.fit_transform(self.doc_texts)
-            print(f"[Clusterer] TF-IDF matrix shape: {self.X.shape}")
-
-    # ------------------------------------------------------------------ #
-    #  UNIT 3 — K-MEANS CLUSTERING (sklearn)                              #
-    # ------------------------------------------------------------------ #
+            log.info(f"TF-IDF matrix shape: {self.X.shape}")
+    # K-means clustering (scikit-learn) (Unit 3)
 
     def kmeans_cluster(self, k=5, random_state=42):
         """
@@ -123,9 +119,7 @@ class Clusterer:
             ]
         }
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 3 — K-MEANS MANUAL IMPLEMENTATION                             #
-    # ------------------------------------------------------------------ #
+    # K-means, manual implementation (Unit 3)
 
     def kmeans_manual(self, k=5, max_iter=100):
         """
@@ -141,7 +135,7 @@ class Clusterer:
             for doc in docs
         }
 
-        # Step 1: Random initialization of K centroids
+        # Random initialization of K centroids
         all_ids = list(doc_vectors.keys())
         random.seed(42)
         centroid_ids = random.sample(all_ids, k)
@@ -151,7 +145,7 @@ class Clusterer:
         for iteration in range(max_iter):
             new_assignments = {}
 
-            # Step 2: Assign each doc to nearest centroid
+            # Assign each doc to nearest centroid
             for doc_id, vec in doc_vectors.items():
                 best_cluster = 0
                 best_sim = -1
@@ -162,13 +156,13 @@ class Clusterer:
                         best_cluster = cid
                 new_assignments[doc_id] = best_cluster
 
-            # Step 3: Check convergence
+            # Check convergence
             if new_assignments == assignments:
-                print(f"[Clusterer] K-Means converged at iteration {iteration+1}")
+                log.info(f"K-Means converged at iteration {iteration+1}")
                 break
             assignments = new_assignments
 
-            # Step 4: Recompute centroids
+            # Recompute centroids
             cluster_docs = defaultdict(list)
             for doc_id, cluster in assignments.items():
                 cluster_docs[cluster].append(doc_vectors[doc_id])
@@ -215,9 +209,7 @@ class Clusterer:
             return 0.0
         return dot / (mag_a * mag_b)
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 3 — HIERARCHICAL CLUSTERING (Agglomerative)                   #
-    # ------------------------------------------------------------------ #
+    # Hierarchical (agglomerative) clustering (Unit 3)
 
     def hierarchical_cluster(self, n_clusters=5, linkage_method='ward'):
         """
@@ -241,8 +233,9 @@ class Clusterer:
                 metric='euclidean' if linkage_method == 'ward' else 'cosine'
             )
             labels = agg.fit_predict(self.X.toarray())
-        except Exception as e:
-            # Fallback to euclidean if cosine fails
+        except ValueError as e:
+            # Some linkage/metric combinations are not supported; Ward with Euclidean always is
+            log.warning('Agglomerative clustering with %s linkage failed (%s); using ward', linkage_method, e)
             agg = AgglomerativeClustering(n_clusters=n_clusters, linkage='ward')
             labels = agg.fit_predict(self.X.toarray())
 

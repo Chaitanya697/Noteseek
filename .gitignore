@@ -39,4 +39,5 @@ htmlcov/
 
 # Logs
 *.log
-logs/
+logs/uploads/*
+!uploads/.gitkeep

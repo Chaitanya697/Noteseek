@@ -1,12 +1,9 @@
 """
-boolean_model.py
-----------------
 Unit 2 — IR Models: Boolean Model
 Covers: Boolean Query Parsing, AND / OR / NOT operations,
         Postings list merging, Boolean retrieval over inverted index
 """
 
-import re
 from .preprocessor import Preprocessor
 
 
@@ -21,9 +18,7 @@ class BooleanModel:
         self.indexer = indexer
         self.preprocessor = Preprocessor()
 
-    # ------------------------------------------------------------------ #
-    #  QUERY PARSING                                                       #
-    # ------------------------------------------------------------------ #
+    # Query parsing
 
     def parse_query(self, query_string):
         """
@@ -48,9 +43,7 @@ class BooleanModel:
             i += 1
         return parsed
 
-    # ------------------------------------------------------------------ #
-    #  POSTINGS LIST OPERATIONS                                            #
-    # ------------------------------------------------------------------ #
+    # Postings list operations
 
     def _get_doc_ids(self, term):
         """
@@ -89,9 +82,7 @@ class BooleanModel:
         """
         return all_docs - set_b
 
-    # ------------------------------------------------------------------ #
-    #  BOOLEAN RETRIEVAL                                                   #
-    # ------------------------------------------------------------------ #
+    # Boolean retrieval
 
     def retrieve(self, query_string):
         """

@@ -1,11 +1,10 @@
 """
-indexer.py
-----------
 Unit 3 — Indexing and Data Mining Techniques
 Covers: Inverted Files, Dictionaries, Encoding, Static & Dynamic Inverted Indices,
         Scalable Indexing, Index Compression, TF-IDF Term Weighting (Unit 2)
 """
 
+import logging
 import json
 import math
 import os
@@ -13,6 +12,8 @@ import pickle
 from collections import defaultdict, Counter
 
 from .preprocessor import Preprocessor
+
+log = logging.getLogger(__name__)
 
 
 class Indexer:
@@ -42,9 +43,7 @@ class Indexer:
         self.load_documents()
         self.build_index()
 
-    # ------------------------------------------------------------------ #
-    #  DOCUMENT LOADING                                                    #
-    # ------------------------------------------------------------------ #
+    # Document loading
 
     def load_documents(self):
         """Loads documents from notes.json into memory."""
@@ -52,18 +51,16 @@ class Indexer:
             with open(self.data_path, 'r', encoding='utf-8') as f:
                 self.documents = json.load(f)
             self.total_docs = len(self.documents)
-            print(f"[Indexer] Loaded {self.total_docs} documents from {self.data_path}")
+            log.info(f"Loaded {self.total_docs} documents from {self.data_path}")
         except FileNotFoundError:
-            print(f"[Indexer] ERROR: {self.data_path} not found.")
+            log.error(f"{self.data_path} not found.")
             self.documents = []
             self.total_docs = 0
 
     def get_documents(self):
         return self.documents
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 3 — INVERTED INDEX CONSTRUCTION                               #
-    # ------------------------------------------------------------------ #
+    # Inverted index construction (Unit 3)
 
     def build_index(self):
         """
@@ -74,15 +71,14 @@ class Indexer:
         if not self.documents:
             return
 
-        print("[Indexer] Building inverted index...")
-
+        log.info("Building inverted index...")
         # Reset structures
         self.inverted_index = defaultdict(list)
         self.doc_freq = defaultdict(int)
         self.term_freq = {}
         self.vocabulary = set()
 
-        # Step 1: Process each document — build postings
+        # Process each document — build postings
         for doc in self.documents:
             doc_id = doc['id']
             full_text = doc['topic'] + ' ' + doc['content'] + ' ' + doc.get('unit', '')
@@ -107,17 +103,14 @@ class Indexer:
                 self.doc_freq[term] += 1
                 self.vocabulary.add(term)
 
-        # Step 2: Compute TF-IDF weights
+        # Compute TF-IDF weights
         self._compute_tfidf()
 
-        # Step 3: Build compressed index (gap encoding)
+        # Build compressed index (gap encoding)
         self._build_compressed_index()
 
-        print(f"[Indexer] Index built. Vocabulary size: {len(self.vocabulary)}")
-
-    # ------------------------------------------------------------------ #
-    #  UNIT 2 — TF-IDF TERM WEIGHTING                                     #
-    # ------------------------------------------------------------------ #
+        log.info(f"Index built. Vocabulary size: {len(self.vocabulary)}")
+    # TF-IDF term weighting (Unit 2)
 
     def _compute_tfidf(self):
         """
@@ -156,9 +149,7 @@ class Indexer:
             magnitude = math.sqrt(sum(w ** 2 for w in tfidf_scores.values()))
             self.doc_lengths[doc_id] = magnitude if magnitude > 0 else 1.0
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 3 — INDEX COMPRESSION (Gap Encoding)                          #
-    # ------------------------------------------------------------------ #
+    # Index compression (gap encoding) (Unit 3)
 
     def _build_compressed_index(self):
         """
@@ -188,9 +179,7 @@ class Indexer:
             doc_ids.append(current)
         return doc_ids
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 3 — STATIC AND DYNAMIC INDEX OPERATIONS                       #
-    # ------------------------------------------------------------------ #
+    # Static and dynamic index operations (Unit 3)
 
     def add_document(self, new_doc):
         """
@@ -231,11 +220,8 @@ class Indexer:
         magnitude = math.sqrt(sum(w ** 2 for w in tfidf_scores.values()))
         self.doc_lengths[doc_id] = magnitude if magnitude > 0 else 1.0
 
-        print(f"[Indexer] Dynamic update: added document id={doc_id}")
-
-    # ------------------------------------------------------------------ #
-    #  LOOKUP METHODS                                                      #
-    # ------------------------------------------------------------------ #
+        log.info(f"Dynamic update: added document id={doc_id}")
+    # Lookup methods
 
     def get_postings(self, term):
         """Returns postings list for a term from the inverted index."""
@@ -279,12 +265,11 @@ class Indexer:
                 'vocabulary': self.vocabulary,
                 'total_docs': self.total_docs
             }, f)
-        print(f"[Indexer] Index saved to {path}")
-
+        log.info(f"Index saved to {path}")
     def load_index(self, path='data/index.pkl'):
         """Loads a serialized index from disk."""
         if not os.path.exists(path):
-            print(f"[Indexer] No saved index found at {path}. Building fresh.")
+            log.info(f"No saved index found at {path}. Building fresh.")
             return False
         with open(path, 'rb') as f:
             data = pickle.load(f)
@@ -294,5 +279,5 @@ class Indexer:
         self.doc_freq = defaultdict(int, data['doc_freq'])
         self.vocabulary = data['vocabulary']
         self.total_docs = data['total_docs']
-        print(f"[Indexer] Index loaded from {path}")
+        log.info(f"Index loaded from {path}")
         return True

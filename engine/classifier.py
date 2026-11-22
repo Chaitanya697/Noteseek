@@ -1,14 +1,12 @@
 """
-classifier.py
--------------
 Unit 3 — Classification Techniques
 Covers: K-Nearest Neighbor (KNN), Naive Bayes, Support Vector Machines (SVM)
         Applied to classify notes by unit/topic using TF-IDF vectors
 """
 
+import logging
 import math
-from collections import Counter, defaultdict
-import numpy as np
+from collections import Counter
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.svm import LinearSVC
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -16,6 +14,8 @@ from sklearn.preprocessing import LabelEncoder
 from sklearn.pipeline import Pipeline
 
 from .preprocessor import Preprocessor
+
+log = logging.getLogger(__name__)
 
 
 class Classifier:
@@ -45,9 +45,7 @@ class Classifier:
         self._prepare_training_data()
         self._train_models()
 
-    # ------------------------------------------------------------------ #
-    #  DATA PREPARATION                                                    #
-    # ------------------------------------------------------------------ #
+    # Data preparation
 
     def _prepare_training_data(self):
         """
@@ -61,11 +59,8 @@ class Classifier:
             self.labels_topic.append(doc['topic'])
             self.doc_ids.append(doc['id'])
 
-        print(f"[Classifier] Prepared {len(self.texts)} training samples.")
-
-    # ------------------------------------------------------------------ #
-    #  UNIT 3 — NAIVE BAYES                                               #
-    # ------------------------------------------------------------------ #
+        log.info(f"Prepared {len(self.texts)} training samples.")
+    # Naive Bayes (Unit 3)
 
     def _train_naive_bayes(self):
         """
@@ -83,11 +78,8 @@ class Classifier:
             ('clf', MultinomialNB(alpha=1.0))  # alpha = Laplace smoothing
         ])
         self.nb_pipeline.fit(self.texts, self.labels_unit)
-        print("[Classifier] Naive Bayes trained.")
-
-    # ------------------------------------------------------------------ #
-    #  UNIT 3 — SUPPORT VECTOR MACHINE                                    #
-    # ------------------------------------------------------------------ #
+        log.info("Naive Bayes trained.")
+    # Support vector machine (Unit 3)
 
     def _train_svm(self):
         """
@@ -105,16 +97,13 @@ class Classifier:
             ('clf', LinearSVC(C=1.0, max_iter=2000))
         ])
         self.svm_pipeline.fit(self.texts, self.labels_unit)
-        print("[Classifier] SVM trained.")
-
+        log.info("SVM trained.")
     def _train_models(self):
         """Trains all classifiers."""
         self._train_naive_bayes()
         self._train_svm()
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 3 — K-NEAREST NEIGHBOR (Manual Implementation)               #
-    # ------------------------------------------------------------------ #
+    # k-nearest neighbours, manual implementation (Unit 3)
 
     def knn_classify(self, query_text, k=3):
         """
@@ -178,9 +167,7 @@ class Classifier:
             return 0.0
         return dot / (mag_a * mag_b)
 
-    # ------------------------------------------------------------------ #
-    #  CLASSIFICATION INTERFACE                                            #
-    # ------------------------------------------------------------------ #
+    # Classification interface
 
     def classify(self, query_text, method='all'):
         """

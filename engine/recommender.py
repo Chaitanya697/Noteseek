@@ -1,6 +1,4 @@
 """
-recommender.py
---------------
 Unit 5 — Recommender Systems
 Covers: Content-Based Filtering, Collaborative Filtering (simulated),
         Document Similarity, Recommender System Functions
@@ -29,9 +27,7 @@ class Recommender:
         # Precompute document similarities
         self._build_similarity_matrix()
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 5 — CONTENT-BASED FILTERING                                   #
-    # ------------------------------------------------------------------ #
+    # Content-based filtering (Unit 5)
 
     def _build_similarity_matrix(self):
         """
@@ -118,9 +114,7 @@ class Recommender:
         top_doc_id = scores[0][0]
         return self.get_similar_docs(top_doc_id, top_n)
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 5 — COLLABORATIVE FILTERING (SIMULATED)                       #
-    # ------------------------------------------------------------------ #
+    # Collaborative filtering, simulated (Unit 5)
 
     def log_interaction(self, user_id, doc_id):
         """
@@ -184,9 +178,7 @@ class Recommender:
                 break
         return results
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 5 — HYBRID RECOMMENDATION                                     #
-    # ------------------------------------------------------------------ #
+    # Hybrid recommendation (Unit 5)
 
     def hybrid_recommend(self, query_string, user_id='default', top_n=5,
                           content_weight=0.6, collab_weight=0.4):

@@ -1,11 +1,6 @@
-/* ============================================================
-   NoteSeek — main.js
-   Frontend logic for all IRT search engine features
-   ============================================================ */
+// NoteSeek front end: talks to the Flask API and renders every tab.
 
-// ------------------------------------------------------------------ //
-//  UTILITY HELPERS                                                     //
-// ------------------------------------------------------------------ //
+// Utility helpers
 
 const $ = id => document.getElementById(id);
 const show = id => { const el = $(id); if (el) el.style.display = ''; };
@@ -57,9 +52,7 @@ function escapeHtml(str) {
             .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-// ------------------------------------------------------------------ //
-//  SIDEBAR & TAB NAVIGATION                                            //
-// ------------------------------------------------------------------ //
+// Sidebar & tab navigation
 
 function toggleSidebar() {
   document.querySelector('.sidebar').classList.toggle('collapsed');
@@ -90,9 +83,7 @@ function showTab(name) {
   if (name === 'notes') loadAllNotes();
 }
 
-// ------------------------------------------------------------------ //
-//  LOAD INDEX STATS ON PAGE LOAD                                       //
-// ------------------------------------------------------------------ //
+// Load index stats on page load
 
 async function loadStats() {
   const data = await get('/index_stats');
@@ -102,9 +93,7 @@ async function loadStats() {
   $('stat-postings').textContent = data.total_postings?.toLocaleString();
 }
 
-// ------------------------------------------------------------------ //
-//  MAIN SEARCH (VSM / BM25)                                            //
-// ------------------------------------------------------------------ //
+// Main search (VSM / BM25)
 
 function fillSearch(text) {
   $('search-input').value = text;
@@ -188,9 +177,7 @@ function renderSearchRecommendations(recs) {
   $('search-recommendations').style.display = 'block';
 }
 
-// ------------------------------------------------------------------ //
-//  BOOLEAN SEARCH                                                      //
-// ------------------------------------------------------------------ //
+// Boolean search
 
 function fillBool(text) {
   $('bool-input').value = text;
@@ -231,9 +218,7 @@ async function doBooleanSearch() {
   area.innerHTML = header + cards;
 }
 
-// ------------------------------------------------------------------ //
-//  LANGUAGE MODEL SEARCH                                               //
-// ------------------------------------------------------------------ //
+// Language model search
 
 async function doLMSearch() {
   const query = $('lm-input').value.trim();
@@ -270,9 +255,7 @@ async function doLMSearch() {
   area.innerHTML = header + cards;
 }
 
-// ------------------------------------------------------------------ //
-//  CLASSIFICATION                                                      //
-// ------------------------------------------------------------------ //
+// Classification
 
 async function doClassify() {
   const text = $('classify-input').value.trim();
@@ -345,9 +328,7 @@ async function doClassify() {
   $('classify-results').innerHTML = html;
 }
 
-// ------------------------------------------------------------------ //
-//  CLUSTERING                                                          //
-// ------------------------------------------------------------------ //
+// Clustering
 
 async function doCluster() {
   const method = document.querySelector('input[name="cluster-method"]:checked')?.value || 'kmeans';
@@ -388,9 +369,7 @@ async function doCluster() {
   $('cluster-results').innerHTML = html;
 }
 
-// ------------------------------------------------------------------ //
-//  EVALUATION                                                          //
-// ------------------------------------------------------------------ //
+// Evaluation
 
 async function doEvaluate() {
   const query = $('eval-input').value.trim();
@@ -454,9 +433,7 @@ async function doEvaluate() {
   $('eval-results').innerHTML = html;
 }
 
-// ------------------------------------------------------------------ //
-//  RECOMMENDATIONS                                                     //
-// ------------------------------------------------------------------ //
+// Recommendations
 
 async function doRecommend() {
   const query = $('rec-input').value.trim();
@@ -489,9 +466,7 @@ async function doRecommend() {
   area.innerHTML = header + cards;
 }
 
-// ------------------------------------------------------------------ //
-//  ALL NOTES TAB                                                       //
-// ------------------------------------------------------------------ //
+// All notes tab
 
 let allDocs = [];
 let activeFilter = 'all';
@@ -524,7 +499,7 @@ function filterNotes(unit) {
 
 function renderNotes(docs) {
   if (!docs.length) {
-    $('all-notes-list').innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-title">No notes found</div></div>`;
+    $('all-notes-list').innerHTML = `<div class="empty-state"><div class="empty-title">No notes found</div></div>`;
     return;
   }
   $('all-notes-list').innerHTML = `
@@ -540,9 +515,7 @@ function renderNotes(docs) {
     </div>`;
 }
 
-// ------------------------------------------------------------------ //
-//  DOCUMENT MODAL                                                      //
-// ------------------------------------------------------------------ //
+// Document modal
 
 async function openDoc(docId) {
   const data = await get(`/document/${docId}`);
@@ -582,9 +555,7 @@ function closeModal() {
   $('modal-overlay').classList.remove('open');
 }
 
-// ------------------------------------------------------------------ //
-//  FILE UPLOAD                                                         //
-// ------------------------------------------------------------------ //
+// File upload
 
 let selectedFile = null;
 
@@ -602,14 +573,14 @@ function handleDrop(event) {
 }
 
 function setFile(file) {
-  const allowed = ['pdf', 'pptx', 'ppt'];
+  const allowed = ['pdf', 'pptx'];
   const ext = file.name.split('.').pop().toLowerCase();
   if (!allowed.includes(ext)) {
     alert('Only PDF and PPTX files are supported.');
     return;
   }
   selectedFile = file;
-  $('file-icon').textContent = ext === 'pdf' ? '📄' : '📊';
+  $('file-icon').textContent = ext.toUpperCase();
   $('file-name-display').textContent = file.name;
   $('file-size-display').textContent = (file.size / 1024).toFixed(1) + ' KB';
   $('file-preview').style.display = 'flex';
@@ -645,7 +616,7 @@ async function doUpload() {
     $('upload-progress').style.display = 'none';
 
     if (data.error) {
-      $('upload-results').innerHTML = `<div class="no-results">❌ ${escapeHtml(data.error)}</div>`;
+      $('upload-results').innerHTML = `<div class="no-results error">${escapeHtml(data.error)}</div>`;
       $('upload-btn').disabled = false;
       return;
     }
@@ -657,7 +628,7 @@ async function doUpload() {
 
   } catch (e) {
     $('upload-progress').style.display = 'none';
-    $('upload-results').innerHTML = `<div class="no-results">❌ Upload failed. Make sure app.py is running.</div>`;
+    $('upload-results').innerHTML = `<div class="no-results error">Upload failed. Make sure app.py is running.</div>`;
     $('upload-btn').disabled = false;
   } finally {
     hideSpinner();
@@ -668,7 +639,7 @@ function renderUploadResults(data) {
   const docs = data.docs || [];
   let html = `
     <div class="upload-success-banner">
-      <div class="upload-success-icon">✅</div>
+      <div class="upload-success-icon" aria-hidden="true">✓</div>
       <div>
         <div class="upload-success-title">${escapeHtml(data.filename)} indexed successfully!</div>
         <div class="upload-success-sub">${data.sections_extracted} sections extracted · Subject: ${escapeHtml(data.subject)} · Index now has ${data.new_index_stats?.total_documents} documents</div>
@@ -702,10 +673,9 @@ async function loadUploadHistory() {
     <div class="history-section">
       <div class="history-header">Upload History</div>`;
   for (const f of data.upload_history) {
-    const icon = f.type === '.pdf' ? '📄' : '📊';
     html += `
       <div class="history-file">
-        <span style="font-size:18px">${icon}</span>
+        <span class="file-badge">${escapeHtml((f.type || '').replace('.', '').toUpperCase())}</span>
         <span class="history-name">${escapeHtml(f.filename)}</span>
         <span class="history-count">${f.sections_extracted} sections</span>
       </div>`;
@@ -714,9 +684,7 @@ async function loadUploadHistory() {
   $('uploaded-history').innerHTML = html;
 }
 
-// ------------------------------------------------------------------ //
-//  INIT                                                                //
-// ------------------------------------------------------------------ //
+// Init
 
 document.addEventListener('DOMContentLoaded', () => {
   loadStats();

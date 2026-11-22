@@ -1,15 +1,15 @@
 """
-uploader.py
------------
 File Upload & Text Extraction Module
 Supports: PDF (pdfplumber), PPTX (python-pptx)
 Extracts text → splits into paragraphs/slides → preprocesses → adds to live index
 """
 
+import logging
 import os
 import re
-import json
 from .preprocessor import Preprocessor
+
+log = logging.getLogger(__name__)
 
 try:
     import pdfplumber
@@ -40,9 +40,7 @@ class Uploader:
         # Track uploaded files
         self.uploaded_files = []
 
-    # ------------------------------------------------------------------ #
-    #  PDF TEXT EXTRACTION                                                 #
-    # ------------------------------------------------------------------ #
+    # PDF text extraction
 
     def extract_pdf(self, filepath):
         """
@@ -63,9 +61,7 @@ class Uploader:
                     })
         return pages
 
-    # ------------------------------------------------------------------ #
-    #  PPTX TEXT EXTRACTION                                                #
-    # ------------------------------------------------------------------ #
+    # PPTX text extraction
 
     def extract_pptx(self, filepath):
         """
@@ -103,9 +99,7 @@ class Uploader:
                 })
         return slides
 
-    # ------------------------------------------------------------------ #
-    #  SMART PARAGRAPH SPLITTING                                           #
-    # ------------------------------------------------------------------ #
+    # Smart paragraph splitting
 
     def split_into_paragraphs(self, text, min_words=20):
         """
@@ -169,9 +163,7 @@ class Uploader:
         best_unit = max(scores, key=scores.get)
         return best_unit if scores[best_unit] > 0 else 'Uploaded'
 
-    # ------------------------------------------------------------------ #
-    #  MAIN PROCESSING PIPELINE                                            #
-    # ------------------------------------------------------------------ #
+    # Main processing pipeline
 
     def process_file(self, filepath, filename, subject='Uploaded Notes'):
         """
@@ -241,7 +233,7 @@ class Uploader:
             'sections_extracted': len(created_docs)
         })
 
-        print(f"[Uploader] Processed '{filename}': {len(created_docs)} sections added to index.")
+        log.info(f"Processed '{filename}': {len(created_docs)} sections added to index.")
         return created_docs
 
     def get_upload_history(self):

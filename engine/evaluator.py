@@ -1,6 +1,4 @@
 """
-evaluator.py
-------------
 Unit 2 — Retrieval Metrics and Performance Evaluation
 Covers: Precision, Recall, F-Measure (F1, F-beta),
         Mean Average Precision (MAP), Precision@K, NDCG
@@ -17,9 +15,7 @@ class Evaluator:
     def __init__(self):
         pass
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 2 — PRECISION                                                 #
-    # ------------------------------------------------------------------ #
+    # Precision (Unit 2)
 
     def precision(self, retrieved_ids, relevant_ids):
         """
@@ -34,9 +30,7 @@ class Evaluator:
         tp = len(retrieved_set & relevant_set)
         return round(tp / len(retrieved_set), 4)
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 2 — RECALL                                                    #
-    # ------------------------------------------------------------------ #
+    # Recall (Unit 2)
 
     def recall(self, retrieved_ids, relevant_ids):
         """
@@ -51,9 +45,7 @@ class Evaluator:
         tp = len(retrieved_set & relevant_set)
         return round(tp / len(relevant_set), 4)
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 2 — F-MEASURE                                                 #
-    # ------------------------------------------------------------------ #
+    # F-measure (Unit 2)
 
     def f_measure(self, retrieved_ids, relevant_ids, beta=1.0):
         """
@@ -75,9 +67,7 @@ class Evaluator:
         """Convenience method: F1 score (beta=1)."""
         return self.f_measure(retrieved_ids, relevant_ids, beta=1.0)
 
-    # ------------------------------------------------------------------ #
-    #  PRECISION AT K                                                      #
-    # ------------------------------------------------------------------ #
+    # Precision at k
 
     def precision_at_k(self, ranked_ids, relevant_ids, k):
         """
@@ -89,9 +79,7 @@ class Evaluator:
         top_k = ranked_ids[:k]
         return self.precision(top_k, relevant_ids)
 
-    # ------------------------------------------------------------------ #
-    #  AVERAGE PRECISION & MAP                                             #
-    # ------------------------------------------------------------------ #
+    # Average precision & MAP
 
     def average_precision(self, ranked_ids, relevant_ids):
         """
@@ -125,9 +113,7 @@ class Evaluator:
         ]
         return round(sum(ap_scores) / len(ap_scores), 4)
 
-    # ------------------------------------------------------------------ #
-    #  NDCG — NORMALIZED DISCOUNTED CUMULATIVE GAIN                       #
-    # ------------------------------------------------------------------ #
+    # NDCG — normalized discounted cumulative gain
 
     def dcg(self, ranked_ids, relevant_ids, k=None):
         """
@@ -156,9 +142,7 @@ class Evaluator:
             return 0.0
         return round(self.dcg(ranked_ids, relevant_ids, k) / idcg, 4)
 
-    # ------------------------------------------------------------------ #
-    #  FULL EVALUATION REPORT                                             #
-    # ------------------------------------------------------------------ #
+    # Full evaluation report
 
     def evaluate(self, retrieved_ids, relevant_ids, ranked_ids=None):
         """

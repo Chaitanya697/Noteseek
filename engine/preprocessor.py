@@ -1,13 +1,10 @@
 """
-preprocessor.py
----------------
 Unit 5 - Text Retrieval & NLP Techniques
 Covers: Tokenization, Stopword Removal, Stemming, Lemmatization,
         N-gram Models, Token Recognition, Text Cleaning
 """
 
 import re
-import string
 from collections import Counter
 
 import nltk
@@ -17,13 +14,34 @@ from nltk.stem import PorterStemmer, SnowballStemmer
 from nltk.stem import WordNetLemmatizer
 from nltk.util import ngrams
 
-# Download required NLTK resources (safe to call multiple times)
-for resource in ['punkt', 'stopwords', 'wordnet', 'averaged_perceptron_tagger',
-                 'omw-1.4', 'punkt_tab']:
-    try:
-        nltk.download(resource, quiet=True)
-    except Exception:
-        pass
+# NLTK data the pipeline needs: (path checked by nltk.data.find, package name to download)
+NLTK_DATA = [
+    ('tokenizers/punkt', 'punkt'),
+    ('tokenizers/punkt_tab', 'punkt_tab'),
+    ('corpora/stopwords', 'stopwords'),
+    ('corpora/wordnet', 'wordnet'),
+    ('corpora/omw-1.4', 'omw-1.4'),
+    ('taggers/averaged_perceptron_tagger_eng', 'averaged_perceptron_tagger_eng'),
+]
+
+
+def ensure_nltk_data():
+    """Download any missing NLTK packages once; fail with a clear message if that isn't possible."""
+    missing = []
+    for path, package in NLTK_DATA:
+        try:
+            nltk.data.find(path)
+        except LookupError:
+            if not nltk.download(package, quiet=True):
+                missing.append(package)
+    if missing:
+        raise RuntimeError(
+            'Missing NLTK data: ' + ', '.join(missing) + '. Connect to the internet and restart, '
+            'or install it manually with: python -m nltk.downloader ' + ' '.join(missing)
+        )
+
+
+ensure_nltk_data()
 
 
 class Preprocessor:
@@ -54,9 +72,7 @@ class Preprocessor:
                        'among', 'however', 'therefore', 'thus'}
         self.stop_words.update(extra_stops)
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 5 — TOKENIZATION                                              #
-    # ------------------------------------------------------------------ #
+    # Tokenization (Unit 5)
 
     def tokenize(self, text):
         """
@@ -90,9 +106,7 @@ class Preprocessor:
                 recognized.append(token)
         return recognized
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 5 — STOPWORD REMOVAL                                          #
-    # ------------------------------------------------------------------ #
+    # Stopword removal (Unit 5)
 
     def remove_stop_words(self, tokens):
         """
@@ -103,9 +117,7 @@ class Preprocessor:
             return tokens
         return [t for t in tokens if t not in self.stop_words]
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 5 — STEMMING (Porter Stemmer)                                 #
-    # ------------------------------------------------------------------ #
+    # Stemming (Porter) (Unit 5)
 
     def stem(self, tokens, method='porter'):
         """
@@ -119,9 +131,7 @@ class Preprocessor:
             return [self.snowball_stemmer.stem(t) for t in tokens]
         return [self.porter_stemmer.stem(t) for t in tokens]
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 5 — LEMMATIZATION (WordNet)                                   #
-    # ------------------------------------------------------------------ #
+    # Lemmatization (WordNet) (Unit 5)
 
     def lemmatize(self, tokens):
         """
@@ -157,9 +167,7 @@ class Preprocessor:
         else:
             return wordnet.NOUN
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 5 — N-GRAM MODELS                                             #
-    # ------------------------------------------------------------------ #
+    # N-gram models (Unit 5)
 
     def generate_ngrams(self, tokens, n):
         """
@@ -190,9 +198,7 @@ class Preprocessor:
         gram_list = self.generate_ngrams(tokens, n)
         return Counter(gram_list)
 
-    # ------------------------------------------------------------------ #
-    #  FULL PIPELINE                                                       #
-    # ------------------------------------------------------------------ #
+    # Full pipeline
 
     def preprocess(self, text, method='lemmatize'):
         """
@@ -206,13 +212,13 @@ class Preprocessor:
         if not text:
             return []
 
-        # Step 1: Tokenize
+        # Tokenize
         tokens = self.token_recognition(text)
 
-        # Step 2: Remove stopwords
+        # Remove stopwords
         tokens = self.remove_stop_words(tokens)
 
-        # Step 3: Normalize — lemmatize first, then optionally stem
+        # Normalize — lemmatize first, then optionally stem
         if method == 'lemmatize' and self.use_lemmatization:
             tokens = self.lemmatize(tokens)
         if self.use_stemming:

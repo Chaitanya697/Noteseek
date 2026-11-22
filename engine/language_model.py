@@ -1,14 +1,15 @@
 """
-language_model.py
------------------
 Unit 2 + Unit 5 — Language Models for IR
 Covers: Unigram Language Model, N-gram Models, Query Likelihood,
         Jelinek-Mercer Smoothing, Laplace Smoothing, Document Scoring
 """
 
+import logging
 import math
-from collections import Counter, defaultdict
+from collections import Counter
 from .preprocessor import Preprocessor
+
+log = logging.getLogger(__name__)
 
 
 class LanguageModel:
@@ -32,9 +33,7 @@ class LanguageModel:
         self._build_language_models()
         self._build_ngram_models()
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 2 + 5 — UNIGRAM LANGUAGE MODEL                                #
-    # ------------------------------------------------------------------ #
+    # Unigram language model (Units 2 and 5)
 
     def _build_language_models(self):
         """
@@ -66,11 +65,8 @@ class LanguageModel:
         for term, count in collection_counts.items():
             self.collection_lm[term] = count / total_collection_tokens
 
-        print(f"[LanguageModel] Built unigram LMs for {len(self.doc_lm)} documents.")
-
-    # ------------------------------------------------------------------ #
-    #  UNIT 5 — N-GRAM LANGUAGE MODELS                                    #
-    # ------------------------------------------------------------------ #
+        log.info(f"Built unigram LMs for {len(self.doc_lm)} documents.")
+    # N-gram language models (Unit 5)
 
     def _build_ngram_models(self):
         """
@@ -96,9 +92,7 @@ class LanguageModel:
 
             self.bigram_lm[doc_id] = bigram_probs
 
-    # ------------------------------------------------------------------ #
-    #  SMOOTHING METHODS                                                   #
-    # ------------------------------------------------------------------ #
+    # Smoothing methods
 
     def _jelinek_mercer_smooth(self, term, doc_id):
         """
@@ -146,9 +140,7 @@ class LanguageModel:
         else:
             return self._jelinek_mercer_smooth(term, doc_id)
 
-    # ------------------------------------------------------------------ #
-    #  DOCUMENT SCORING — QUERY LIKELIHOOD                                 #
-    # ------------------------------------------------------------------ #
+    # Document scoring — query likelihood
 
     def score_document(self, query_tokens, doc_id):
         """

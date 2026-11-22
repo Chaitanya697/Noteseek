@@ -1,6 +1,4 @@
 """
-retriever.py
-------------
 Unit 2 — Modeling and Performance Evaluation
 Covers: Vector Space Model, Cosine Similarity, Probabilistic Model (BM25),
         Query Processing, Query Refinement, Query Optimization,
@@ -40,9 +38,7 @@ class Retriever:
         )
         return total / len(self.indexer.documents)
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 2 — QUERY PROCESSING                                           #
-    # ------------------------------------------------------------------ #
+    # Query processing (Unit 2)
 
     def process_query(self, query_string):
         """
@@ -71,9 +67,7 @@ class Retriever:
 
         return query_vector
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 2 — VECTOR SPACE MODEL + COSINE SIMILARITY                    #
-    # ------------------------------------------------------------------ #
+    # Vector space model + cosine similarity (Unit 2)
 
     def cosine_similarity(self, query_vector, doc_id):
         """
@@ -122,9 +116,7 @@ class Retriever:
         scores.sort(key=lambda x: x[1], reverse=True)
         return scores[:top_k]
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 2 — PROBABILISTIC MODEL (BM25)                                #
-    # ------------------------------------------------------------------ #
+    # Probabilistic model (BM25) (Unit 2)
 
     def bm25_score(self, query_tokens, doc_id):
         """
@@ -175,9 +167,7 @@ class Retriever:
         scores.sort(key=lambda x: x[1], reverse=True)
         return scores[:top_k]
 
-    # ------------------------------------------------------------------ #
-    #  UNIT 2 — QUERY REFINEMENT: ROCCHIO ALGORITHM                       #
-    # ------------------------------------------------------------------ #
+    # Query refinement: Rocchio algorithm (Unit 2)
 
     def rocchio_expand(self, query_string, relevant_doc_ids,
                        non_relevant_doc_ids=None, alpha=1.0, beta=0.75, gamma=0.15):
@@ -225,9 +215,7 @@ class Retriever:
                 centroid[term] /= len(doc_ids)
         return dict(centroid)
 
-    # ------------------------------------------------------------------ #
-    #  MAIN SEARCH — COMBINES VSM + BM25                                  #
-    # ------------------------------------------------------------------ #
+    # Main search — combines VSM + BM25
 
     def search(self, query_string, top_k=10, model='vsm'):
         """

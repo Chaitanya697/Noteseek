@@ -1,15 +1,14 @@
 """
-app.py
-------
 NoteSeek — Student Doubt Search Engine
 Flask application server with routes for all IRT features.
 """
 
+import logging
 import os
+
 from flask import Flask, render_template, request, jsonify
 from werkzeug.utils import secure_filename
 
-# Import all engine modules
 from engine.indexer import Indexer
 from engine.retriever import Retriever
 from engine.boolean_model import BooleanModel
@@ -24,19 +23,33 @@ app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 32 * 1024 * 1024  # 32 MB max upload
 UPLOAD_FOLDER = os.path.join(os.path.dirname(__file__), 'uploads')
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-ALLOWED_EXTENSIONS = {'pdf', 'pptx', 'ppt'}
+ALLOWED_EXTENSIONS = {'pdf', 'pptx'}   # python-pptx cannot read legacy .ppt files
+
+logging.basicConfig(level=logging.INFO, format='%(levelname)s %(name)s: %(message)s')
+log = logging.getLogger('noteseek')
+
 
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
-# ------------------------------------------------------------------ #
-#  INITIALIZE ALL ENGINE COMPONENTS ON STARTUP                        #
-# ------------------------------------------------------------------ #
 
-print("=" * 55)
-print("  NoteSeek — IRT Search Engine")
-print("  Initializing all modules...")
-print("=" * 55)
+def payload():
+    """JSON body of the request, or {} if it is missing or malformed."""
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+def int_param(data, key, default, lo, hi):
+    """Read an integer parameter, falling back to the default and clamping to [lo, hi]."""
+    try:
+        value = int(data.get(key, default))
+    except (TypeError, ValueError):
+        value = default
+    return max(lo, min(hi, value))
+
+# Initialize all engine components on startup
+
+log.info('Building indexes and models...')
 
 DATA_PATH = os.path.join(os.path.dirname(__file__), 'data', 'notes.json')
 
@@ -50,14 +63,9 @@ evaluator  = Evaluator()
 recommender = Recommender(indexer)
 uploader   = Uploader(indexer)
 
-print("=" * 55)
-print("  All modules initialized successfully!")
-print("  Open http://127.0.0.1:5000 in your browser")
-print("=" * 55)
+log.info('Ready.')
 
-# ------------------------------------------------------------------ #
-#  ROUTES                                                              #
-# ------------------------------------------------------------------ #
+# Routes
 
 @app.route('/')
 def index():
@@ -73,10 +81,10 @@ def search():
     Accepts: { query, model, top_k }
     Returns: ranked list of matching notes with scores.
     """
-    data = request.get_json()
+    data = payload()
     query = data.get('query', '').strip()
     model = data.get('model', 'vsm')
-    top_k = int(data.get('top_k', 10))
+    top_k = int_param(data, 'top_k', 10, 1, 50)
 
     if not query:
         return jsonify({'results': [], 'query_terms': [], 'error': 'Empty query'})
@@ -108,7 +116,7 @@ def boolean_search():
     Accepts: { query }
     Supports: AND, OR, NOT operators
     """
-    data = request.get_json()
+    data = payload()
     query = data.get('query', '').strip()
 
     if not query:
@@ -131,9 +139,11 @@ def language_model_search():
     Accepts: { query, smoothing }
     Supports: jelinek_mercer, laplace, dirichlet smoothing
     """
-    data = request.get_json()
+    data = payload()
     query = data.get('query', '').strip()
     smoothing = data.get('smoothing', 'jelinek_mercer')
+    if smoothing not in ('jelinek_mercer', 'laplace', 'dirichlet'):
+        smoothing = 'jelinek_mercer'
 
     if not query:
         return jsonify({'results': []})
@@ -155,12 +165,12 @@ def classify():
     Accepts: { text, method }
     Returns: predicted unit label using KNN, Naive Bayes, SVM
     """
-    data = request.get_json()
+    data = payload()
     text = data.get('text', '').strip()
     method = data.get('method', 'all')
 
     if not text:
-        return jsonify({'error': 'No text provided'})
+        return jsonify({'error': 'No text provided'}), 400
 
     result = classifier.classify(text, method=method)
     top_terms = classifier.get_top_terms_per_class(top_n=5)
@@ -178,9 +188,9 @@ def cluster():
     Accepts: { method, k }
     Returns: cluster assignments with top terms
     """
-    data = request.get_json()
+    data = payload()
     method = data.get('method', 'kmeans')
-    k = int(data.get('k', 5))
+    k = int_param(data, 'k', 5, 2, 10)
 
     if method == 'hierarchical':
         result = clusterer.hierarchical_cluster(n_clusters=k)
@@ -197,12 +207,12 @@ def evaluate():
     Accepts: { query, relevant_ids }
     Returns: Precision, Recall, F1, MAP, NDCG scores
     """
-    data = request.get_json()
+    data = payload()
     query = data.get('query', '').strip()
     relevant_ids = data.get('relevant_ids', [])
 
     if not query:
-        return jsonify({'error': 'No query provided'})
+        return jsonify({'error': 'No query provided'}), 400
 
     # Retrieve results using VSM
     vsm_results = retriever.search(query, top_k=10, model='vsm')
@@ -233,7 +243,7 @@ def recommend():
     Accepts: { doc_id, query, mode }
     mode: content | collaborative | hybrid | unit
     """
-    data = request.get_json()
+    data = payload()
     doc_id = data.get('doc_id')
     query = data.get('query', '')
     mode = data.get('mode', 'content')
