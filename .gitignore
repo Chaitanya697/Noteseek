@@ -39,5 +39,7 @@ htmlcov/
 
 # Logs
 *.log
-logs/uploads/*
+logs/
+uploads/*
 !uploads/.gitkeep
+nltk_data/

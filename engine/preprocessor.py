@@ -4,6 +4,7 @@ Covers: Tokenization, Stopword Removal, Stemming, Lemmatization,
         N-gram Models, Token Recognition, Text Cleaning
 """
 
+import os
 import re
 from collections import Counter
 
@@ -32,7 +33,10 @@ def ensure_nltk_data():
         try:
             nltk.data.find(path)
         except LookupError:
-            if not nltk.download(package, quiet=True):
+            # prefer NLTK_DATA (e.g. a folder inside the project on a host), then NLTK's default location
+            target = os.getenv('NLTK_DATA')
+            if not (target and nltk.download(package, quiet=True, download_dir=target)) \
+                    and not nltk.download(package, quiet=True):
                 missing.append(package)
     if missing:
         raise RuntimeError(

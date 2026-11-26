@@ -46,6 +46,12 @@ On first start NoteSeek downloads the NLTK data it needs (tokenizer, stop words,
 
 Set `FLASK_DEBUG=true` to run with the debugger and auto-reload.
 
+## Deploy for free (Render)
+
+The repo includes a `render.yaml` blueprint. On [render.com](https://render.com), choose **New → Blueprint** and pick this repository; no other settings are needed. The build installs the packages and downloads the NLTK data, and the app is served by gunicorn on the free plan (about 400 MB of the 512 MB limit).
+
+Free services sleep after 15 minutes without traffic, so the first visit after a quiet period takes about a minute. Uploaded files are kept only until the service restarts.
+
 ## Tests
 
 ```bash
@@ -89,7 +95,7 @@ All POST endpoints take and return JSON.
 | `/cluster` | POST | `method` (`kmeans` or `hierarchical`), `k` (2–10) | clusters with top terms |
 | `/evaluate` | POST | `query`, optional `relevant_ids` | metrics and precision-recall curve |
 | `/recommend` | POST | `mode` (`content`, `collaborative`, `hybrid`, `unit`), `doc_id`, `query`, `unit` | recommended notes |
-| `/upload` | POST | multipart `file` (PDF/PPTX, max 32 MB), optional `subject` | sections added to the index |
+| `/upload` | POST | multipart `file` (PDF/PPTX, max 10 MB), optional `subject` | sections added to the index |
 | `/documents` | GET | | all notes |
 | `/document/<id>` | GET | | one note and similar notes |
 | `/index_stats` | GET | | index statistics |
