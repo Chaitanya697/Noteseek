@@ -129,20 +129,21 @@ class LanguageModel:
         p_term_col = self.collection_lm.get(term, 1e-10)
         return (count_t_d + mu * p_term_col) / (total_d + mu)
 
-    def _get_smoothed_prob(self, term, doc_id):
-        """Dispatches to the selected smoothing method."""
-        if self.smoothing == 'jelinek_mercer':
+    def _get_smoothed_prob(self, term, doc_id, smoothing=None):
+        """Dispatches to the given smoothing method (default: the instance's)."""
+        smoothing = smoothing or self.smoothing
+        if smoothing == 'jelinek_mercer':
             return self._jelinek_mercer_smooth(term, doc_id)
-        elif self.smoothing == 'laplace':
+        elif smoothing == 'laplace':
             return self._laplace_smooth(term, doc_id)
-        elif self.smoothing == 'dirichlet':
+        elif smoothing == 'dirichlet':
             return self._dirichlet_smooth(term, doc_id)
         else:
             return self._jelinek_mercer_smooth(term, doc_id)
 
     # Document scoring — query likelihood
 
-    def score_document(self, query_tokens, doc_id):
+    def score_document(self, query_tokens, doc_id, smoothing=None):
         """
         Query Likelihood Score: log P(query | doc_LM)
         = sum of log P(t | doc) for each query term t.
@@ -150,11 +151,11 @@ class LanguageModel:
         """
         log_prob = 0.0
         for term in query_tokens:
-            p = self._get_smoothed_prob(term, doc_id)
+            p = self._get_smoothed_prob(term, doc_id, smoothing)
             log_prob += math.log(max(p, 1e-10))
         return log_prob
 
-    def retrieve(self, query_string, top_k=10):
+    def retrieve(self, query_string, top_k=10, smoothing=None):
         """
         Retrieves top-k documents ranked by query likelihood.
         Returns list of (doc_id, score) tuples sorted by descending score.
@@ -166,17 +167,19 @@ class LanguageModel:
         scores = []
         for doc in self.indexer.documents:
             doc_id = doc['id']
-            score = self.score_document(query_tokens, doc_id)
+            score = self.score_document(query_tokens, doc_id, smoothing)
             scores.append((doc_id, score))
 
         scores.sort(key=lambda x: x[1], reverse=True)
         return scores[:top_k]
 
-    def retrieve_with_docs(self, query_string, top_k=10):
+    def retrieve_with_docs(self, query_string, top_k=10, smoothing=None):
         """
         Retrieves top-k documents with full document details.
+        smoothing is per call, so concurrent requests never share mutable state.
         """
-        ranked = self.retrieve(query_string, top_k)
+        smoothing = smoothing or self.smoothing
+        ranked = self.retrieve(query_string, top_k, smoothing)
         results = []
         for doc_id, score in ranked:
             doc = self.indexer.get_doc_by_id(doc_id)
@@ -190,7 +193,7 @@ class LanguageModel:
                     'content': doc['content'][:250] + '...' if len(doc['content']) > 250 else doc['content'],
                     'score': norm_score,
                     'raw_score': round(score, 4),
-                    'model': f'Language Model ({self.smoothing})'
+                    'model': f'Language Model ({smoothing})'
                 })
         return results
 

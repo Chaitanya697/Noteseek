@@ -124,7 +124,7 @@ class Recommender:
         if doc_id not in self.user_history[user_id]:
             self.user_history[user_id].append(doc_id)
 
-    def collaborative_recommend(self, user_id, top_n=5):
+    def collaborative_recommend(self, user_id, top_n=5, history=None):
         """
         Item-Based Collaborative Filtering:
         1. Find documents the user has interacted with
@@ -134,7 +134,8 @@ class Recommender:
 
         Simulates collaborative filtering without needing multiple users.
         """
-        user_docs = self.user_history.get(user_id, [])
+        user_docs = list(history) if history is not None else self.user_history.get(user_id, [])
+        user_docs = [d for d in user_docs if self.indexer.get_doc_by_id(d)]
         if not user_docs:
             return self._popular_docs(top_n)
 
@@ -181,13 +182,13 @@ class Recommender:
     # Hybrid recommendation (Unit 5)
 
     def hybrid_recommend(self, query_string, user_id='default', top_n=5,
-                          content_weight=0.6, collab_weight=0.4):
+                          content_weight=0.6, collab_weight=0.4, history=None):
         """
         Hybrid Recommender: combines content-based and collaborative filtering.
         Final Score = content_weight * content_score + collab_weight * collab_score
         """
         content_recs = self.recommend_by_query(query_string, top_n * 2)
-        collab_recs = self.collaborative_recommend(user_id, top_n * 2)
+        collab_recs = self.collaborative_recommend(user_id, top_n * 2, history=history)
 
         # Merge scores
         combined = Counter()

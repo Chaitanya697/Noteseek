@@ -48,11 +48,23 @@ def test_clustering_assigns_every_document(client, method):
     assert assigned == client.get('/index_stats').get_json()['total_documents']
 
 
-def test_evaluation_metrics_are_in_range(client):
+def test_evaluation_never_invents_relevance(client):
     status, data = post(client, '/evaluate', {'query': 'web crawler'})
     assert status == 200
+    assert data['needs_judgments'] is True and 'metrics' not in data
+    assert len(data['retrieved']) > 0
+
+
+def test_evaluation_metrics_from_user_judgments(client):
+    _, first = post(client, '/evaluate', {'query': 'web crawler'})
+    top = first['retrieved_ids'][0]
+    status, data = post(client, '/evaluate', {'query': 'web crawler', 'relevant_ids': [top, 'junk', 99999]})
+    assert status == 200
+    assert data['relevant_ids'] == [top]
+    m = data['metrics']
     for key in ('precision', 'recall', 'f1_score', 'average_precision', 'ndcg'):
-        assert 0.0 <= data['metrics'][key] <= 1.0
+        assert 0.0 <= m[key] <= 1.0
+    assert m['recall'] == 1.0 and m['true_positives'] == 1
 
 
 @pytest.mark.parametrize('mode', ['content', 'collaborative', 'hybrid', 'unit'])
@@ -71,3 +83,60 @@ def test_bad_input_does_not_crash(client):
     assert client.post('/cluster', json={'k': 'abc'}).status_code == 200
     assert client.post('/classify', json={}).status_code == 400
     assert client.post('/upload').status_code == 400
+
+
+def test_cross_site_post_is_rejected(client):
+    r = client.post('/search', json={'query': 'index'}, headers={'Origin': 'https://evil.example'})
+    assert r.status_code == 403
+
+
+def test_security_headers(client):
+    r = client.get('/')
+    assert "frame-ancestors 'none'" in r.headers['Content-Security-Policy']
+    assert r.headers['X-Content-Type-Options'] == 'nosniff'
+
+
+def test_upload_rejects_fake_pdf(client):
+    import io
+    r = client.post('/upload', data={'file': (io.BytesIO(b'not really a pdf'), 'notes.pdf')},
+                    content_type='multipart/form-data')
+    assert r.status_code == 400
+
+
+def _make_pptx(text):
+    import io
+    from pptx import Presentation
+    prs = Presentation()
+    slide = prs.slides.add_slide(prs.slide_layouts[1])
+    slide.shapes.title.text = 'Zebra Quokka Slide'
+    slide.placeholders[1].text = text
+    buf = io.BytesIO()
+    prs.save(buf)
+    buf.seek(0)
+    return buf
+
+
+def test_uploads_are_private_to_the_uploader():
+    import app as noteseek
+    a = noteseek.app.test_client()
+    b = noteseek.app.test_client()
+    body = 'zebraquokka ' * 30 + 'is a made up term used only by this test to check upload isolation.'
+    r = a.post('/upload', data={'file': (_make_pptx(body), 'mine.pptx'), 'subject': 'Test'},
+               content_type='multipart/form-data')
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()['sections_extracted'] == 1
+
+    hits_a = a.post('/search', json={'query': 'zebraquokka'}).get_json()['results']
+    hits_b = b.post('/search', json={'query': 'zebraquokka'}).get_json()['results']
+    assert hits_a and not hits_b
+
+    # every model sees the upload in the uploader's workspace
+    lm = a.post('/language_model_search', json={'query': 'zebraquokka'}).get_json()['results']
+    assert lm[0]['topic'] == 'Zebra Quokka Slide'
+    total_a = a.get('/index_stats').get_json()['total_documents']
+    clusters = a.post('/cluster', json={'k': 3}).get_json()['clusters']
+    assert sum(len(c['documents']) for c in clusters) == total_a
+    assert b.get('/uploaded_docs').get_json()['documents'] == []
+
+    a.post('/uploaded_docs/clear', json={})
+    assert not a.post('/search', json={'query': 'zebraquokka'}).get_json()['results']

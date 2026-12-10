@@ -6,8 +6,12 @@ services:
     plan: free
     buildCommand: pip install -r requirements.txt && python -c "import engine.preprocessor"
     startCommand: gunicorn app:app --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT
-    healthCheckPath: /index_stats
+    healthCheckPath: /healthz
     envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
       - key: PYTHON_VERSION
         value: "3.11.9"
       - key: NLTK_DATA

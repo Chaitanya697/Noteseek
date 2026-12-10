@@ -22,7 +22,7 @@ class Indexer:
     Implements TF-IDF weighting, inverted file structure, and index compression.
     """
 
-    def __init__(self, data_path='data/notes.json'):
+    def __init__(self, data_path='data/notes.json', documents=None):
         self.data_path = data_path
         self.preprocessor = Preprocessor()
 
@@ -39,8 +39,13 @@ class Indexer:
         # Compressed index (gap encoding)
         self.compressed_index = {}
 
-        # Load and build index immediately
-        self.load_documents()
+        # Load (or take the given documents) and build the index immediately
+        if documents is None:
+            self.load_documents()
+        else:
+            self.documents = list(documents)
+            self.total_docs = len(self.documents)
+        self._by_id = {}
         self.build_index()
 
     # Document loading
@@ -68,6 +73,7 @@ class Indexer:
         Inverted Index: dictionary of terms → postings list (doc_id, tf, positions)
         Also computes TF-IDF weights for all term-document pairs.
         """
+        self._by_id = {d['id']: d for d in self.documents}
         if not self.documents:
             return
 
@@ -187,6 +193,7 @@ class Indexer:
         Implements incremental update without full rebuild.
         """
         self.documents.append(new_doc)
+        self._by_id[new_doc['id']] = new_doc
         self.total_docs += 1
         doc_id = new_doc['id']
 
@@ -237,10 +244,7 @@ class Indexer:
 
     def get_doc_by_id(self, doc_id):
         """Retrieves a document by its ID."""
-        for doc in self.documents:
-            if doc['id'] == doc_id:
-                return doc
-        return None
+        return self._by_id.get(doc_id)
 
     def get_index_stats(self):
         """Returns statistics about the current index."""

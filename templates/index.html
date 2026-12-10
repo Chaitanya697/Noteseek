@@ -267,13 +267,14 @@
     <section class="tab-pane" id="tab-evaluate">
       <div class="tab-header">
         <h2>IR Evaluation Metrics</h2>
-        <p class="tab-desc">Computes Precision, Recall, F1, F2, MAP, NDCG for any query. Top 3 results are auto-marked
-          relevant for demo.</p>
+        <p class="tab-desc">Run a query, then tick the notes that are actually relevant to it (from the
+          ranked list or anywhere in the collection). Precision, Recall, F-scores, AP and NDCG are computed from your
+          judgments; nothing is assumed.</p>
       </div>
       <div class="input-group">
         <input type="text" id="eval-input" class="text-input" placeholder="e.g. vector space model cosine similarity"
           onkeydown="if(event.key==='Enter')doEvaluate()" />
-        <button class="btn-primary" onclick="doEvaluate()">Evaluate</button>
+        <button class="btn-primary" onclick="doEvaluate()">Retrieve</button>
       </div>
       <div id="eval-results" style="margin-top:20px"></div>
     </section>
@@ -284,6 +285,9 @@
         <h2>Upload Your Notes</h2>
         <p class="tab-desc">Upload a <strong>PDF</strong> or <strong>PPTX</strong> file — NoteSeek will extract text,
           detect topics, classify into IRT units, and make everything searchable instantly.</p>
+        <p class="tab-desc privacy-note">Your uploads are private to your browser session: other visitors never see
+          them. They are kept in memory only and are removed after an hour of inactivity or when the server restarts.
+          Limit: 5 files, 300 sections, 10 MB per file. Scanned (image-only) PDFs have no extractable text.</p>
       </div>
 
       <!-- Drop Zone -->
@@ -337,6 +341,7 @@
 
       <!-- Previously Uploaded Docs -->
       <div id="uploaded-history" style="margin-top:28px"></div>
+      <div id="upload-quota" class="quota-line"></div>
     </section>
 
     <!-- Tab: recommend -->

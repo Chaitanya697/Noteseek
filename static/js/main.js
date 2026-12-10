@@ -8,6 +8,30 @@ const hide = id => { const el = $(id); if (el) el.style.display = 'none'; };
 const showSpinner = () => $('spinner').style.display = 'flex';
 const hideSpinner = () => $('spinner').style.display = 'none';
 
+function toast(message) {
+  let el = $('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    el.className = 'toast';
+    el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  el.textContent = message;
+  el.classList.add('visible');
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.classList.remove('visible'), 4000);
+}
+
+async function readJson(res) {
+  const data = await res.json().catch(() => null);
+  if (!res.ok && res.status !== 404) {
+    toast((data && data.error) || `Request failed (${res.status})`);
+    return res.status === 400 ? data : null;
+  }
+  return data;
+}
+
 async function post(url, body) {
   showSpinner();
   try {
@@ -16,9 +40,10 @@ async function post(url, body) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
-    return await res.json();
+    return await readJson(res);
   } catch (e) {
     console.error('Request failed:', e);
+    toast('Network error. Please try again.');
     return null;
   } finally {
     hideSpinner();
@@ -29,9 +54,10 @@ async function get(url) {
   showSpinner();
   try {
     const res = await fetch(url);
-    return await res.json();
+    return await readJson(res);
   } catch (e) {
     console.error('Request failed:', e);
+    toast('Network error. Please try again.');
     return null;
   } finally {
     hideSpinner();
@@ -68,6 +94,7 @@ function showTab(name) {
   if (pane) pane.classList.add('active');
   const btn = $('nav-' + name);
   if (btn) btn.classList.add('active');
+  if (name === 'upload') loadUploadHistory();
 
   // Update topbar title
   const titles = {
@@ -371,66 +398,74 @@ async function doCluster() {
 
 // Evaluation
 
+let evalState = null;
+
 async function doEvaluate() {
   const query = $('eval-input').value.trim();
   if (!query) return;
 
-  const data = await post('/evaluate', { query, relevant_ids: [] });
-  if (!data) return;
+  const [ranked, all] = await Promise.all([post('/evaluate', { query }), get('/documents')]);
+  if (!ranked || !all) return;
+  evalState = { query, retrieved: ranked.retrieved || [] };
+
+  const rankOf = Object.fromEntries(evalState.retrieved.map((r, i) => [r.id, i + 1]));
+  const row = (d, rank) => `
+    <label class="judge-row">
+      <input type="checkbox" class="judge-box" value="${d.id}" />
+      ${rank ? `<span class="judge-rank">#${rank}</span>` : ''}
+      <span class="unit-badge ${unitClass(d.unit)}" style="font-size:10px">${escapeHtml(d.unit)}</span>
+      <span class="judge-topic">${escapeHtml(d.topic)}</span>
+    </label>`;
+
+  const others = all.documents.filter(d => !rankOf[d.id]);
+  $('eval-results').innerHTML = `
+    <div class="judge-panel">
+      <div class="judge-title">Top ${evalState.retrieved.length} retrieved (VSM) — tick the relevant ones</div>
+      ${evalState.retrieved.map(r => row(r, rankOf[r.id])).join('') || '<div class="no-results">Nothing retrieved for this query.</div>'}
+      <details class="judge-more">
+        <summary>Also relevant but not retrieved? Mark them here (${others.length} more notes) — needed for honest recall</summary>
+        ${others.map(d => row(d)).join('')}
+      </details>
+      <button class="btn-primary" style="margin-top:14px" onclick="computeEvaluation()">Compute metrics</button>
+    </div>
+    <div id="eval-metrics" style="margin-top:20px"></div>`;
+}
+
+async function computeEvaluation() {
+  if (!evalState) return;
+  const relevant_ids = [...document.querySelectorAll('.judge-box:checked')].map(b => Number(b.value));
+  if (!relevant_ids.length) {
+    $('eval-metrics').innerHTML = `<div class="no-results">Mark at least one relevant note first. Metrics are only meaningful against real judgments.</div>`;
+    return;
+  }
+  const data = await post('/evaluate', { query: evalState.query, relevant_ids });
+  if (!data || !data.metrics) return;
 
   const m = data.metrics;
-  let html = `
+  const card = (label, v, desc) => `
+      <div class="metric-card">
+        <div class="metric-label">${label}</div>
+        <div class="metric-value">${(v * 100).toFixed(1)}%</div>
+        <div class="metric-desc">${desc}</div>
+      </div>`;
+  $('eval-metrics').innerHTML = `
     <div class="metrics-grid">
-      <div class="metric-card">
-        <div class="metric-label">Precision</div>
-        <div class="metric-value">${(m.precision * 100).toFixed(1)}%</div>
-        <div class="metric-desc">Of retrieved, how many relevant?</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-label">Recall</div>
-        <div class="metric-value">${(m.recall * 100).toFixed(1)}%</div>
-        <div class="metric-desc">Of relevant, how many retrieved?</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-label">F1 Score</div>
-        <div class="metric-value">${(m.f1_score * 100).toFixed(1)}%</div>
-        <div class="metric-desc">Harmonic mean of P & R</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-label">F2 Score</div>
-        <div class="metric-value">${(m.f2_score * 100).toFixed(1)}%</div>
-        <div class="metric-desc">Recall weighted 2×</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-label">F0.5 Score</div>
-        <div class="metric-value">${(m.f0_5_score * 100).toFixed(1)}%</div>
-        <div class="metric-desc">Precision weighted 2×</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-label">Avg Precision</div>
-        <div class="metric-value">${(m.average_precision * 100).toFixed(1)}%</div>
-        <div class="metric-desc">Area under P-R curve</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-label">P@5</div>
-        <div class="metric-value">${(m.precision_at_5 * 100).toFixed(1)}%</div>
-        <div class="metric-desc">Precision at rank 5</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-label">NDCG</div>
-        <div class="metric-value">${(m.ndcg * 100).toFixed(1)}%</div>
-        <div class="metric-desc">Normalized DCG</div>
-      </div>
+      ${card('Precision', m.precision, 'Of retrieved, how many relevant?')}
+      ${card('Recall', m.recall, 'Of relevant, how many retrieved?')}
+      ${card('F1 Score', m.f1_score, 'Harmonic mean of P & R')}
+      ${card('F2 Score', m.f2_score, 'Recall weighted 2×')}
+      ${card('F0.5 Score', m.f0_5_score, 'Precision weighted 2×')}
+      ${card('Avg Precision', m.average_precision, 'Area under P-R curve')}
+      ${card('P@5', m.precision_at_5, 'Precision at rank 5')}
+      ${card('NDCG', m.ndcg, 'Normalized DCG')}
     </div>
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:8px">
       <div style="font-size:13px;color:var(--text-3)">True Positives: <strong style="color:var(--green)">${m.true_positives}</strong></div>
       <div style="font-size:13px;color:var(--text-3)">False Positives: <strong style="color:var(--coral)">${m.false_positives}</strong></div>
       <div style="font-size:13px;color:var(--text-3)">False Negatives: <strong style="color:var(--amber)">${m.false_negatives}</strong></div>
       <div style="font-size:13px;color:var(--text-3)">Retrieved: <strong>${m.retrieved_count}</strong></div>
-      <div style="font-size:13px;color:var(--text-3)">Relevant (auto): <strong>${m.relevant_count}</strong></div>
+      <div style="font-size:13px;color:var(--text-3)">Relevant (your judgments): <strong>${m.relevant_count}</strong></div>
     </div>`;
-
-  $('eval-results').innerHTML = html;
 }
 
 // Recommendations
@@ -628,7 +663,7 @@ async function doUpload() {
 
   } catch (e) {
     $('upload-progress').style.display = 'none';
-    $('upload-results').innerHTML = `<div class="no-results error">Upload failed. Make sure app.py is running.</div>`;
+    $('upload-results').innerHTML = `<div class="no-results error">Upload failed. Please check your connection and try again.</div>`;
     $('upload-btn').disabled = false;
   } finally {
     hideSpinner();
@@ -665,9 +700,20 @@ function renderUploadResults(data) {
   $('upload-results').innerHTML = html;
 }
 
+async function clearUploads() {
+  await post('/uploaded_docs/clear', {});
+  $('upload-results').innerHTML = '';
+  $('uploaded-history').innerHTML = '';
+  loadStats();
+  loadUploadHistory();
+}
+
 async function loadUploadHistory() {
   const data = await get('/uploaded_docs');
-  if (!data || !data.upload_history?.length) return;
+  if (!data) return;
+  const q = data.quota || {};
+  $('upload-quota').textContent = `Remaining this session: ${q.files_left ?? '-'} file(s), ${q.sections_left ?? '-'} section(s).`;
+  if (!data.upload_history?.length) { $('uploaded-history').innerHTML = ''; return; }
 
   let html = `
     <div class="history-section">
@@ -680,7 +726,7 @@ async function loadUploadHistory() {
         <span class="history-count">${f.sections_extracted} sections</span>
       </div>`;
   }
-  html += `</div>`;
+  html += `<button class="btn-secondary-small" onclick="clearUploads()">Remove my uploads</button></div>`;
   $('uploaded-history').innerHTML = html;
 }
 

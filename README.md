@@ -2,7 +2,7 @@
 
 A search engine for study notes. Ask a doubt in plain English and NoteSeek finds the most relevant notes, using the retrieval, classification and clustering techniques from an Information Retrieval course, implemented from scratch where it matters and with scikit-learn where it doesn't.
 
-The bundled collection is 42 notes covering five units of an IR syllabus. You can add your own notes by uploading a PDF or PPTX; they are split into sections and indexed live.
+The bundled collection is 42 notes covering five units of an IR syllabus. You can add your own notes by uploading a PDF or PPTX; they are split into sections and indexed live in a private workspace that only your browser session can see.
 
 ## Features
 
@@ -14,15 +14,15 @@ The bundled collection is 42 notes covering five units of an IR syllabus. You ca
 
 **Indexing**
 - Inverted index with document frequencies and gap-encoded (compressed) postings
-- Dynamic updates: uploaded documents are added to the live index
+- Per-visitor workspaces: uploads are indexed together with the course notes and every model (VSM, BM25, LM, classifiers, clusters, recommender) is rebuilt to include them
 
 **Classification and clustering**
 - k-NN (manual implementation), Multinomial Naive Bayes and linear SVM, predicting which unit a question belongs to
 - K-means (manual and scikit-learn) and agglomerative clustering, with silhouette score
 
 **Evaluation and recommendations**
-- Precision, recall, F-measures, Precision@k, average precision and NDCG, plus a precision-recall curve
-- Content-based, simulated collaborative and hybrid recommendations
+- Precision, recall, F-measures, Precision@k, average precision and NDCG, plus a precision-recall curve, computed only from relevance judgments you make in the UI (no assumed labels)
+- Content-based, item-item collaborative (from the notes you opened in this session) and hybrid recommendations
 
 **Preprocessing**
 - Tokenisation, stop-word removal, Porter/Snowball stemming, POS-aware WordNet lemmatisation and n-grams (NLTK)
@@ -48,9 +48,16 @@ Set `FLASK_DEBUG=true` to run with the debugger and auto-reload.
 
 ## Deploy for free (Render)
 
-The repo includes a `render.yaml` blueprint. On [render.com](https://render.com), choose **New → Blueprint** and pick this repository; no other settings are needed. The build installs the packages and downloads the NLTK data, and the app is served by gunicorn on the free plan (about 400 MB of the 512 MB limit).
+The repo includes a `render.yaml` blueprint. On [render.com](https://render.com), choose **New → Blueprint** and pick this repository; no other settings are needed (Render generates `SECRET_KEY`). The build installs the packages and downloads the NLTK data, and the app is served by gunicorn on the free plan (about 400 MB of the 512 MB limit).
 
-Free services sleep after 15 minutes without traffic, so the first visit after a quiet period takes about a minute. Uploaded files are kept only until the service restarts.
+Free services sleep after 15 minutes without traffic, so the first visit after a quiet period takes about a minute. Uploads live in memory only: they are removed after an hour of inactivity, when the service restarts, or when the visitor clicks *Remove my uploads*.
+
+## Security
+
+- No accounts, so no passwords or 2FA to manage; visitors get an anonymous random id in a signed, HttpOnly, SameSite=Lax session cookie (`SECRET_KEY` is required in production).
+- Uploads: extension allow-list, real file-signature check (PDF header / PPTX zip structure), 10 MB limit, zip-bomb guard, page/slide caps, random temp names deleted right after extraction, per-visitor quotas (5 files / 300 sections) and at most 20 live private workspaces (least recently used are evicted).
+- Cross-site POSTs are rejected by an Origin/Referer check; requests are rate limited per IP (uploads: 6 per 10 minutes).
+- Content-Security-Policy, `X-Frame-Options: DENY`, `nosniff`, Referrer-Policy and HSTS headers; internal errors are logged, never returned to the client.
 
 ## Tests
 
@@ -76,10 +83,11 @@ engine/
   evaluator.py          precision, recall, F-measure, AP, NDCG
   recommender.py        content-based, collaborative and hybrid recommendations
   uploader.py           PDF/PPTX text extraction and section splitting
+  workspace.py          shared base models + private per-visitor upload workspaces
 data/notes.json         the note collection
 templates/, static/     web UI
 tests/                  pytest suite
-uploads/                uploaded files (git-ignored)
+uploads/                temporary upload files (deleted after extraction)
 ```
 
 ## API
@@ -93,9 +101,12 @@ All POST endpoints take and return JSON.
 | `/language_model_search` | POST | `query`, `smoothing` | ranked notes |
 | `/classify` | POST | `text`, `method` (`knn`, `nb`, `svm` or `all`) | predicted unit per classifier |
 | `/cluster` | POST | `method` (`kmeans` or `hierarchical`), `k` (2–10) | clusters with top terms |
-| `/evaluate` | POST | `query`, optional `relevant_ids` | metrics and precision-recall curve |
+| `/evaluate` | POST | `query`, `relevant_ids` | without `relevant_ids`: the ranked list to judge; with them: metrics and precision-recall curve |
 | `/recommend` | POST | `mode` (`content`, `collaborative`, `hybrid`, `unit`), `doc_id`, `query`, `unit` | recommended notes |
-| `/upload` | POST | multipart `file` (PDF/PPTX, max 10 MB), optional `subject` | sections added to the index |
+| `/upload` | POST | multipart `file` (PDF/PPTX, max 10 MB), optional `subject` | sections added to your private index |
+| `/uploaded_docs` | GET | | your uploads, history and remaining quota |
+| `/uploaded_docs/clear` | POST | | removes your uploads |
+| `/healthz` | GET | | health check |
 | `/documents` | GET | | all notes |
 | `/document/<id>` | GET | | one note and similar notes |
 | `/index_stats` | GET | | index statistics |

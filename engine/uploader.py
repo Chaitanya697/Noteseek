@@ -31,14 +31,11 @@ class Uploader:
     creates document objects, and injects them into the live index.
     """
 
-    def __init__(self, indexer):
-        self.indexer = indexer
-        self.preprocessor = Preprocessor()
-        self.upload_folder = 'uploads'
-        os.makedirs(self.upload_folder, exist_ok=True)
+    MAX_PDF_PAGES = 60
+    MAX_SLIDES = 150
 
-        # Track uploaded files
-        self.uploaded_files = []
+    def __init__(self):
+        self.preprocessor = Preprocessor()
 
     # PDF text extraction
 
@@ -52,7 +49,7 @@ class Uploader:
 
         pages = []
         with pdfplumber.open(filepath) as pdf:
-            for i, page in enumerate(pdf.pages):
+            for i, page in enumerate(pdf.pages[:self.MAX_PDF_PAGES]):
                 raw = page.extract_text()
                 if raw and raw.strip():
                     pages.append({
@@ -74,6 +71,8 @@ class Uploader:
         prs = Presentation(filepath)
         slides = []
         for i, slide in enumerate(prs.slides):
+            if i >= self.MAX_SLIDES:
+                break
             title_text = ''
             body_texts = []
 
@@ -165,80 +164,60 @@ class Uploader:
 
     # Main processing pipeline
 
-    def process_file(self, filepath, filename, subject='Uploaded Notes'):
+    def extract_sections(self, filepath, filename, subject='Uploaded Notes', start_id=1001, max_sections=200):
         """
-        Full pipeline:
+        Pipeline:
         1. Extract text (PDF or PPTX)
         2. Split into sections/paragraphs
         3. Detect topic and unit for each section
-        4. Preprocess text (tokenize, stem, lemmatize, remove stopwords)
-        5. Add to live index dynamically
-        Returns: list of created document objects
+        Returns a list of new document dicts (ids from start_id). The caller
+        rebuilds the index with them, so every model sees the new documents.
         """
         ext = os.path.splitext(filename)[1].lower()
         created_docs = []
-        base_id = max((d['id'] for d in self.indexer.documents), default=100) + 1
+        next_id = start_id
+
+        def add(doc):
+            nonlocal next_id
+            doc['id'] = next_id
+            created_docs.append(doc)
+            next_id += 1
+            return len(created_docs) < max_sections
 
         if ext == '.pdf':
-            pages = self.extract_pdf(filepath)
-            for page in pages:
-                paragraphs = self.split_into_paragraphs(page['text'])
-                if not paragraphs:
-                    paragraphs = [page['text']]
-                for j, para in enumerate(paragraphs):
+            for page in self.extract_pdf(filepath):
+                paragraphs = self.split_into_paragraphs(page['text']) or [page['text']]
+                for para in paragraphs:
                     topic = self.detect_topic(para, fallback=f'{filename} — Page {page["page_num"]}')
-                    unit = self.detect_unit(para)
-                    doc = {
-                        'id': base_id,
+                    if not add({
                         'subject': subject,
-                        'unit': unit,
+                        'unit': self.detect_unit(para),
                         'topic': topic,
                         'content': para,
                         'source': filename,
                         'source_type': 'pdf',
-                        'page': page['page_num']
-                    }
-                    self.indexer.add_document(doc)
-                    created_docs.append(doc)
-                    base_id += 1
+                        'page': page['page_num'],
+                    }):
+                        return created_docs
 
-        elif ext in ('.pptx', '.ppt'):
-            slides = self.extract_pptx(filepath)
-            for slide in slides:
+        elif ext == '.pptx':
+            for slide in self.extract_pptx(filepath):
                 content = slide['text'] if slide['text'] else slide['title']
                 if not content.strip():
                     continue
-                unit = self.detect_unit(content + ' ' + slide['title'])
-                doc = {
-                    'id': base_id,
+                if not add({
                     'subject': subject,
-                    'unit': unit,
+                    'unit': self.detect_unit(content + ' ' + slide['title']),
                     'topic': slide['title'] or f'{filename} — Slide {slide["slide_num"]}',
                     'content': content,
                     'source': filename,
                     'source_type': 'pptx',
-                    'slide': slide['slide_num']
-                }
-                self.indexer.add_document(doc)
-                created_docs.append(doc)
-                base_id += 1
+                    'slide': slide['slide_num'],
+                }):
+                    return created_docs
 
         else:
             raise ValueError(f"Unsupported file type: {ext}. Only PDF and PPTX are supported.")
 
-        # Record upload
-        self.uploaded_files.append({
-            'filename': filename,
-            'type': ext,
-            'sections_extracted': len(created_docs)
-        })
-
-        log.info(f"Processed '{filename}': {len(created_docs)} sections added to index.")
+        log.info("Extracted %d sections from an uploaded %s", len(created_docs), ext)
         return created_docs
-
-    def get_upload_history(self):
-        return self.uploaded_files
-
-    def get_uploaded_docs(self):
-        """Returns only the documents that came from uploaded files."""
-        return [d for d in self.indexer.documents if d.get('source_type') in ('pdf', 'pptx')]
