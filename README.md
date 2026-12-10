@@ -1,6 +1,5 @@
 # NoteSeek
 
-**Live:** https://noteseek.onrender.com (free Render instance: the first visit after 15 idle minutes takes about a minute to wake up)
 
 A search engine for study notes. Ask a doubt in plain English and NoteSeek finds the most relevant notes, using the retrieval, classification and clustering techniques from an Information Retrieval course, implemented from scratch where it matters and with scikit-learn where it doesn't.
 
